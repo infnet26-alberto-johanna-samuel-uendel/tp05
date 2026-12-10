@@ -50,3 +50,6 @@ pentest/scripts/.jwt_token
 pentest/scripts/.jwt_secret
 .jwt_token
 .jwt_secret
+
+
+memoria_agente.db

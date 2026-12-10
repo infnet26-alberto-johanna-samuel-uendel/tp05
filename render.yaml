@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: tp04-pb
+    name: tp05-pb
     runtime: python
     plan: starter
     region: oregon

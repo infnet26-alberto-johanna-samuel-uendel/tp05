@@ -3,8 +3,11 @@ load_dotenv()   # carrega o GROQ_API_KEY
 import os
 import requests                                                # 
 from openai import AsyncOpenAI
-from agents import function_tool, Agent, Runner, ModelSettings, OpenAIChatCompletionsModel  # OpenAI Agents SDK (compatível com o Groq)
+from agents import function_tool, Agent, Runner, ModelSettings, OpenAIChatCompletionsModel, SQLiteSession  # OpenAI Agents SDK (compatível com o Groq)
 from models.busca_predicao_model import BuscaPredicao
+
+# memória do agente: guarda a conversa nesse arquivo .db
+sessao = SQLiteSession("cliente_1", "memoria_agente.db")
 
 # pega a porta onde a API esta rodando (no Render vem em PORT, no PC usa 8000)
 PORTA = os.environ.get("PORT", "8000")
@@ -18,6 +21,16 @@ Você é um agente de atendimento ao cliente.
 2. Utilize a classificação com a mensagem do usuário para retornar a intenção daquela mensagem.
 3. Responda de maneira educada e objetiva.
 4. Não invente informações.
+"""
+
+instructions_memoria = """
+Você é um agente de atendimento ao cliente.
+
+1. Sempre lembre do que o cliente já falou durante a conversa utilizando o histórico disponível.
+2. Utilize o histórico da conversa para responder de forma coerente ao cliente.
+3. Responda de maneira educada e objetiva.
+4. Não invente informações.
+5. Responda sempre em inglês.
 """
 
 # FERRAMENTA (tool) do agente
@@ -106,6 +119,33 @@ def classificar(prompt_user):
     agent = configurar_agent()
     resposta = Runner.run_sync(agent, prompt_user)   # roda de forma sincrona
     return resposta
+
+
+# ---- Agente com MEMÓRIA (conversacional) ----
+# agente que conversa (sem forçar ferramenta, pra poder responder lembrando)
+def configurar_agent_memoria():
+    client = AsyncOpenAI(
+        api_key=os.environ["GROQ_API_KEY"],
+        base_url="https://api.groq.com/openai/v1"
+    )
+    # cria o modelo do Groq
+    model = OpenAIChatCompletionsModel(
+        model="openai/gpt-oss-20b",
+        openai_client=client
+    )
+    agent = Agent(
+        name="Atendente",
+        model=model,
+        instructions=instructions_memoria
+    )
+    return agent
+
+# roda o agente com memória (o session=sessao é o que faz lembrar)
+def conversar(prompt_user):
+    agent = configurar_agent_memoria()
+    resposta = Runner.run_sync(agent, prompt_user, session=sessao)
+    return resposta
+
 
 # Demonstracao de uma conversa com 3 turnos (gera a evidencia da Tarefa 4)
 if __name__ == "__main__":
