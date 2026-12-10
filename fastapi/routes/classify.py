@@ -1,12 +1,13 @@
 import joblib
-from agent import classificar   # funcao que roda o agente (do agent.py na raiz)
+from agent import classificar, conversar     # funcao que roda o agente (do agent.py na raiz) e roda o agente conversacional
 from fastapi import APIRouter, Depends, HTTPException, Path
 from sqlmodel import Session, select
 from database.connection import get_session
 from models.error_models import RESPOSTA_401_TOKEN, RESPOSTA_404_PREDICTION
-from models.prediction_request_model import PredictionRequest
+from models.prediction_request_model import PredictionRequest 
 from models.prediction_response_model import PredictionResponse
 from models.prediction_sql_model import Prediction
+from models.chat_request_model import ChatRequest   # conversa
 from models.user_sql_model import User
 from security.dependencies import get_current_user
 
@@ -90,6 +91,47 @@ O agente usa o nosso `/classify` como ferramenta.
 """)
 def classify_comllm(predictionRequest: PredictionRequest):
     resposta = classificar(predictionRequest.message)   # roda o agente com a mensagem
+
+    # mostra o consumo de tokens no terminal (igual a aula)
+    uso = resposta.context_wrapper.usage
+    print(
+        f"[tokens] entrada={uso.input_tokens} "
+        f"saida={uso.output_tokens} "
+        f"total={uso.total_tokens} "
+        f"chamadas={uso.requests}"
+    )
+
+    return {"response": resposta.final_output}   # a resposta final do agente
+
+
+# ROTA - Conversa com o agente que tem memória persistente (SQLiteSession)
+@router.post("/chat_memoria",
+            summary="(Com memória) Conversar com o agente que lembra entre sessões",
+            description="""
+Usa um **agente de IA** (OpenAI Agents SDK + Groq) que **conversa e lembra** do que já foi dito.
+A memória é guardada com o **`SQLiteSession`** num arquivo `.db`, então o agente lembra a conversa
+**mesmo depois de fechar e reabrir** a API (memória persistente entre sessões).
+
+**Autenticação:** não precisa de token aqui.
+
+**Atenção:** precisa da `GROQ_API_KEY` no `.env`.
+
+**Como testar:**
+1. Clique em **Try it out**
+2. Mande uma mensagem com alguma informação, por exemplo:
+   - `{ "message": "My name is Student" }`
+3. Clique em **Execute**
+4. Mande outra mensagem perguntando o que você falou antes:
+   - `{ "message": "What is my name?" }`
+5. O agente responde **Samuel**, porque lembrou da conversa anterior
+
+**Respostas:**
+- `200`: a resposta do agente
+- `422`: mensagem faltando
+- `500`: erro na IA (chave errada, sem internet, etc.)
+""")
+def chat_memoria(chatRequest: ChatRequest):
+    resposta = conversar(chatRequest.message)   # roda o agente com memória
 
     # mostra o consumo de tokens no terminal (igual a aula)
     uso = resposta.context_wrapper.usage

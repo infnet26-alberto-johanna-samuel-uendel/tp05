@@ -1,11 +1,12 @@
-# TP4 - Análise e Segurança de Agentes de IA
+# TP5 - Análise e Segurança de Agentes de IA
 
 **Projeto de Bloco | Instituto Infnet**
 
-Sistema de atendimento ao cliente alimentado por inteligência artificial. Este quarto TP dá continuidade ao
-TP3 e implementa a **fase preditiva** e o **agente**: treina o classificador de intenções, integra-o à API
-como um endpoint protegido por JWT, constrói um agente de IA que usa o classificador como ferramenta e inicia
-o **teste adversarial** (pentest parcial) com ataques de JWT.
+Sistema de atendimento ao cliente alimentado por inteligência artificial. Este quinto TP dá continuidade ao
+TP4 e fecha as duas frentes do projeto: no **agente**, adiciona uma nova ferramenta tipada, o controle de
+comportamento (`tool_use_behavior` e `tool_choice`) e a memória persistente entre sessões; no **pentest**,
+faz o **teste adversarial completo** na API do grupo colega, com ataques de injeção e ataques avançados,
+reunindo tudo num relatório técnico final.
 
 Grupo
 
@@ -22,12 +23,12 @@ O bloco tem duas fases. Na primeira, constrói-se um sistema de atendimento ao c
 segunda, o sistema é atacado para identificar as falhas de segurança nele deixadas. Por isso a segurança é
 tratada desde o primeiro commit, e não como camada adicionada ao final.
 
-Este TP4 corresponde à competência **"Integrar o classificador de intenções e o agente autônomo à API com
+Este TP5 corresponde à competência **"Integrar o classificador de intenções e o agente autônomo à API com
 pentest parcial"** e entrega:
 
 1. **Classificador de intenções treinado** - pipeline `TF-IDF` + `LogisticRegression`, avaliado com **matriz
    de confusão**, **precision**, **recall** e **F1 por classe** e **ROC-AUC**, comparado com uma **baseline**
-   (classe mais frequente). No notebook **[eda/eda_tp4.ipynb](eda/eda_tp4.ipynb)**.
+   (classe mais frequente). No notebook **[eda/eda_tp5.ipynb](eda/eda_tp5.ipynb)**.
 2. **Busca de hiperparâmetros com `GridSearchCV`** - dois parâmetros (`C` e `solver`), com os melhores
    parâmetros e o ganho de desempenho documentados no mesmo notebook.
 3. **Endpoint `POST /classify`** na API - recebe um texto, **exige autenticação JWT**, passa pelo modelo
@@ -58,7 +59,7 @@ allowlist explícita e rate limiting com SlowAPI no `POST /auth/token`.
 Domain**.
 🔗 https://www.kaggle.com/datasets/suraj520/customer-support-ticket-dataset
 
-> A análise exploratória e o treino do classificador estão no notebook **[eda/eda_tp4.ipynb](eda/eda_tp4.ipynb)**.
+> A análise exploratória e o treino do classificador estão no notebook **[eda/eda_tp5.ipynb](eda/eda_tp5.ipynb)**.
 
 ### Principais características
 
@@ -91,8 +92,8 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 **1. Clone o repositório e acesse a pasta da API**
 
 ```bash
-git clone https://github.com/infnet26-alberto-johanna-samuel-uendel/tp04.git
-cd tp04/fastapi
+git clone https://github.com/infnet26-alberto-johanna-samuel-uendel/tp05.git
+cd tp05/fastapi
 ```
 
 **2. Crie e ative o ambiente virtual**
@@ -117,7 +118,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-> O `requirements.txt` do TP4 já inclui o `scikit-learn` e o `joblib` (carregam o modelo na API), o
+> O `requirements.txt` do TP5 já inclui o `scikit-learn` e o `joblib` (carregam o modelo na API), o
 > `openai-agents`, o `openai` e o `requests` (usados pelo agente) e o `python-dotenv` (carrega o `.env`).
 
 **4. Configure as variáveis de ambiente (`.env` na pasta `fastapi/`)**
@@ -171,7 +172,7 @@ A documentação interativa (Swagger UI) fica em **http://127.0.0.1:8000/docs**.
 
 > Para servir com HTTPS local (certificado autoassinado), use `python run_https.py` (sobe em
 > `https://127.0.0.1:8443`). Em produção (Render) o HTTPS é fornecido pela plataforma:
-> **https://tp04-pb.onrender.com/docs**.
+> **https://tp05-pb.onrender.com/docs**.
 
 #### Endpoints
 
@@ -199,7 +200,7 @@ A documentação interativa (Swagger UI) fica em **http://127.0.0.1:8000/docs**.
 
 ## Classificador de intenções (notebook)
 
-O notebook **[eda/eda_tp4.ipynb](eda/eda_tp4.ipynb)** continua a análise do TP3 e adiciona a parte do modelo:
+O notebook **[eda/eda_tp5.ipynb](eda/eda_tp5.ipynb)** continua a análise do TP3 e adiciona a parte do modelo:
 
 - **Tarefa 1** - treina o classificador (`TF-IDF` + `LogisticRegression`), avalia com matriz de confusão,
   métricas por classe e ROC-AUC, e compara com a baseline (`DummyClassifier`).
@@ -219,6 +220,63 @@ O **[fastapi/agent.py](fastapi/agent.py)** constrói o agente com o **OpenAI Age
 - `Runner.run_sync` executa o ciclo do agente.
 - O bloco de demonstração roda **3 turnos** com mensagens diferentes.
 
+### Tarefa 1 — ferramenta nova (buscar_predicao)
+
+Criei mais uma ferramenta pro agente, a `buscar_predicao`. Ela serve pra buscar uma predição que já foi feita, pelo número (ID) dela.
+
+- O que ela recebe é um modelo Pydantic tipado (`BuscaPredicao`), que tem o campo `prediction_id`.
+- Ela faz login pra pegar o token e chama a API local com `requests`, na rota `GET /predictions/{id}`.
+- Se achar, devolve a predição. Se não achar, avisa que não encontrou (erro 404).
+
+A outra ferramenta, a `classificar_intencao`, continua igual: faz login, pega o token JWT e chama o `/classify`.
+
+### Tarefa 2 — tool_use_behavior e tool_choice
+
+O agente usa dois ajustes pra resposta sair sempre do mesmo jeito:
+
+- `tool_use_behavior="stop_on_first_tool"`: o agente para depois de usar a ferramenta e devolve o resultado dela direto, sem o LLM reescrever.
+- `tool_choice="classificar_intencao"`: obriga o agente a chamar essa ferramenta.
+
+Diferença com e sem cada um:
+
+| Ajuste             | Sem ele                                                                            | Com ele                                        |
+| ------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------- |
+| tool_choice        | o agente decide sozinho, e às vezes nem chama a ferramenta (só responde uma frase) | sempre chama e retorna a intenção              |
+| stop_on_first_tool | o LLM reescreve, então a resposta muda toda hora                                   | vem só o resultado da ferramenta, sempre igual |
+
+Juntando os dois, o agente sempre classifica e sempre responde no mesmo formato. Isso é bom
+porque outros sistemas vão usar essa resposta e precisam que ela seja sempre igual.
+
+**Comprovação (prints do Swagger na rota `/classify_comllm`):**
+
+Com os dois parâmetros — resposta sempre no mesmo formato, com a probabilidade:
+
+![Agente com os parâmetros](docs/tp5_questao2_com_parametros.png)
+
+Sem os dois parâmetros — o LLM reescreve a resposta (mudou o formato e tirou a probabilidade):
+
+![Agente sem os parâmetros](docs/tp5_questao2_sem_parametros.png)
+
+### Memória persistente (SQLiteSession)
+
+O agente guarda a conversa com o `SQLiteSession` num arquivo `.db`, então ele **lembra o que
+foi dito mesmo depois de fechar e reabrir a API**. Isso fica na rota `POST /chat_memoria`
+(um agente conversacional, separado do de classificação).
+
+Comprovação (prints do Swagger na rota `/chat_memoria`):
+
+Primeiro informo uma informação ao agente:
+
+![Informa o nome](docs/tp5_memoria_01_informa_nome.png)
+
+Depois pergunto de novo e ele lembra (memória persistente entre sessões):
+
+![Lembra o nome](docs/tp5_memoria_02_lembra_nome.png)
+
+### Como rodar o agente
+
+[Criar a chave do Groq](https://console.groq.com/keys)
+
 Para rodar a demonstração (precisa da API no ar e da `GROQ_API_KEY` no `.env`):
 
 ```bash
@@ -234,7 +292,7 @@ Também dá para disparar o agente pela rota `POST /classify_comllm` no Swagger.
 
 ## Pentest parcial - ataques de JWT
 
-O teste adversarial do TP4 usa a ferramenta **`jwt_tool`** (ticarpi) para atacar a API e verificar se as
+O teste adversarial do TP5 usa a ferramenta **`jwt_tool`** (ticarpi) para atacar a API e verificar se as
 defesas de JWT funcionam. Os resultados ficam documentados em **[pentest/](pentest/)**.
 
 | Ataque                          | Hipótese (pelo código)        | Resultado                                                 |
@@ -280,7 +338,7 @@ headers de segurança. O workflow **[.github/workflows/tests.yml](.github/workfl
 ## Estrutura de pastas
 
 ```
-TP4/
+TP5/
 ├── README.md                          # este arquivo
 ├── render.yaml                        # deploy na Render
 ├── .gitignore
@@ -290,7 +348,7 @@ TP4/
 │   └── customer_support_tickets.csv   # dataset
 ├── docs/                              # imagens (fluxo, endpoints, evidência da Tarefa 4)
 ├── eda/
-│   ├── eda_tp4.ipynb                   # EDA + classificador (Tarefas 1 e 3) + geração dos .joblib
+│   ├── eda_tp5.ipynb                   # EDA + classificador (Tarefas 1 e 3) + geração dos .joblib
 │   ├── customer_support_tickets.csv
 │   ├── melhor_classificador_intent.joblib
 │   └── vectorizer.joblib
