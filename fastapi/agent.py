@@ -4,6 +4,7 @@ import os
 import requests                                                # 
 from openai import AsyncOpenAI
 from agents import function_tool, Agent, Runner, ModelSettings, OpenAIChatCompletionsModel  # OpenAI Agents SDK (compatível com o Groq)
+from models.busca_predicao_model import BuscaPredicao
 
 # pega a porta onde a API esta rodando (no Render vem em PORT, no PC usa 8000)
 PORTA = os.environ.get("PORT", "8000")
@@ -47,6 +48,36 @@ def classificar_intencao(texto: str) -> str:
     return f"Intenção: {dados['intent']}. Probability: {dados['probability']}"
 
 
+# FERRAMENTA (tool) - busca uma predição já feita pelo ID
+@function_tool
+def buscar_predicao(entrada: BuscaPredicao) -> str:  
+    """Busca uma predição já feita pelo ID (só do próprio usuário)."""  # docstring = descrição que o agente lê
+
+    # a rota de buscar predição exige JWT, então primeiro faço login pra pegar o token
+    login = requests.post(
+        f"{BASE_URL}/auth/token",                   
+        data={"username": "admin", "password": "admin"},  # usuário de teste
+        timeout=30
+    )
+    login.raise_for_status()                        # se o login falhar (4xx/5xx), para aqui com erro
+    token = login.json()["access_token"]            # pega o token da resposta
+
+    # chama a API local pra buscar a predição pelo ID, mandando o token no header
+    response = requests.get(
+        f"{BASE_URL}/predictions/{entrada.prediction_id}",  # usa o ID que veio no input tipado
+        headers={"Authorization": f"Bearer {token}"},       # token JWT no header
+        timeout=30
+    )
+
+    # 404 = não achou (ou é de outro usuário)
+    if response.status_code == 404:
+        return f"Não achei nenhuma predição com o ID {entrada.prediction_id}."
+
+    response.raise_for_status()                     # outros erros (401, 500...) param aqui
+    dados = response.json()                         # converte resposta para dict Python
+    
+    return f"Predição {dados['id']}: mensagem '{dados['message']}' → intenção '{dados['intent']}'."
+
 # Monta o agente com a ferramenta e os parâmetros que forçam a resposta determinística
 def configurar_agent():
     # cria o cliente apontando pro Groq (chave + url base)
@@ -63,7 +94,7 @@ def configurar_agent():
         name="Atendente",
         model=model,
         instructions=instructions,
-        tools=[classificar_intencao],
+        tools=[classificar_intencao, buscar_predicao],
         tool_use_behavior="stop_on_first_tool",                 # devolve o resultado da tool direto
         model_settings=ModelSettings(tool_choice="classificar_intencao")  # obriga a chamar a tool
     )
