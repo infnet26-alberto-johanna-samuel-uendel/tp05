@@ -222,46 +222,19 @@ O **[fastapi/agent.py](fastapi/agent.py)** constrói o agente com o **OpenAI Age
 
 ### Tarefa 1 — ferramenta nova (buscar_predicao)
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-Criei mais uma ferramenta pro agente, a `buscar_predicao`. Ela serve pra buscar uma
-predição que já foi feita, pelo número (ID) dela.
-=======
 Criei mais uma ferramenta pro agente, a `buscar_predicao`. Ela serve pra buscar uma predição que já foi feita, pelo número (ID) dela.
->>>>>>> fd825bc (docs: atualizado o readme.md com comprovação da questao 2 conluida)
-=======
-Criei mais uma ferramenta pro agente, a `buscar_predicao`. Ela serve pra buscar uma predição que já foi feita, pelo número (ID) dela.
->>>>>>> fd825bcd241303a7c3cb1cf230fe2fdbb34ae636
 
 - O que ela recebe é um modelo Pydantic tipado (`BuscaPredicao`), que tem o campo `prediction_id`.
 - Ela faz login pra pegar o token e chama a API local com `requests`, na rota `GET /predictions/{id}`.
 - Se achar, devolve a predição. Se não achar, avisa que não encontrou (erro 404).
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-A outra ferramenta, a `classificar_intencao`, continua igual: faz login, pega o token JWT e
-chama o `/classify`.
-=======
 A outra ferramenta, a `classificar_intencao`, continua igual: faz login, pega o token JWT e chama o `/classify`.
->>>>>>> fd825bc (docs: atualizado o readme.md com comprovação da questao 2 conluida)
-=======
-A outra ferramenta, a `classificar_intencao`, continua igual: faz login, pega o token JWT e chama o `/classify`.
->>>>>>> fd825bcd241303a7c3cb1cf230fe2fdbb34ae636
 
 ### Tarefa 2 — tool_use_behavior e tool_choice
 
 O agente usa dois ajustes pra resposta sair sempre do mesmo jeito:
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-- `tool_use_behavior="stop_on_first_tool"`: o agente para depois de usar a ferramenta e
-  devolve o resultado dela direto, sem o LLM reescrever.
-=======
 - `tool_use_behavior="stop_on_first_tool"`: o agente para depois de usar a ferramenta e devolve o resultado dela direto, sem o LLM reescrever.
->>>>>>> fd825bc (docs: atualizado o readme.md com comprovação da questao 2 conluida)
-=======
-- `tool_use_behavior="stop_on_first_tool"`: o agente para depois de usar a ferramenta e devolve o resultado dela direto, sem o LLM reescrever.
->>>>>>> fd825bcd241303a7c3cb1cf230fe2fdbb34ae636
 - `tool_choice="classificar_intencao"`: obriga o agente a chamar essa ferramenta.
 
 Diferença com e sem cada um:
@@ -284,12 +257,6 @@ Sem os dois parâmetros — o LLM reescreve a resposta (mudou o formato e tirou 
 
 ![Agente sem os parâmetros](docs/tp5_questao2_sem_parametros.png)
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-# Como rodar o agente
-=======
-=======
->>>>>>> fd825bcd241303a7c3cb1cf230fe2fdbb34ae636
 ### Memória persistente (SQLiteSession)
 
 O agente guarda a conversa com o `SQLiteSession` num arquivo `.db`, então ele **lembra o que
@@ -307,10 +274,6 @@ Depois pergunto de novo e ele lembra (memória persistente entre sessões):
 ![Lembra o nome](docs/tp5_memoria_02_lembra_nome.png)
 
 ### Como rodar o agente
-<<<<<<< HEAD
->>>>>>> fd825bc (docs: atualizado o readme.md com comprovação da questao 2 conluida)
-=======
->>>>>>> fd825bcd241303a7c3cb1cf230fe2fdbb34ae636
 
 [Criar a chave do Groq](https://console.groq.com/keys)
 
